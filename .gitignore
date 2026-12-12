@@ -1,0 +1,49 @@
+# --- 秘密情報(APIキー・トークン) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*credentials*.json
+*service-account*.json
+*serviceaccount*.json
+
+# --- 非公開の材料(Xのデータアーカイブ・過去投稿) ---
+# 置き場所のフォルダ名は、詳細設計のディレクトリ構成で決まったら足す
+twitter-*.zip
+twitter-*/
+x-archive*.zip
+x-archive*/
+tweets.js
+tweets-part*.js
+
+# --- Python / uv ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# --- Google Cloud ---
+.gcloudignore.bak
+.firebase/
+firebase-debug.log
+firestore-debug.log
+
+# --- エディタ・OS ---
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# --- ログ・一時ファイル ---
+*.log
+tmp/
