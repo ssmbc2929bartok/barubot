@@ -9,7 +9,7 @@
 *serviceaccount*.json
 
 # --- 非公開の材料(Xのデータアーカイブ・過去投稿) ---
-# 置き場所のフォルダ名は、詳細設計のディレクトリ構成で決まったら足す
+private/
 twitter-*.zip
 twitter-*/
 x-archive*.zip
