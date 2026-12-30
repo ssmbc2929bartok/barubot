@@ -2,6 +2,7 @@
 
 import json
 import re
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Annotated, Literal, Self
 
@@ -81,11 +82,11 @@ class FixedText(_Entry):
     enabled: bool
 
 
-def _load[T: _Entry](
-    model: type[T], name: str, root: Path | None, id_pattern: str | None = None
+def parse_records[T: _Entry](
+    model: type[T], name: str, text: str, id_pattern: str | None = None
 ) -> list[T]:
-    base = repo_root() if root is None else root
-    items = json.loads((base / "data" / name).read_text(encoding="utf-8"))
+    """JSON の文字列を読んで検証する。`name` はエラーのメッセージに出すファイル名。"""
+    items = json.loads(text)
     if not isinstance(items, list):
         raise ValueError(f"{name}: 一番外側が配列ではない")
 
@@ -106,16 +107,28 @@ def _load[T: _Entry](
     return records
 
 
+def _path(name: str, root: Path | None) -> Path:
+    base = repo_root() if root is None else root
+    return base / "data" / name
+
+
+def _load[T: _Entry](
+    model: type[T], name: str, root: Path | None, id_pattern: str | None = None
+) -> list[T]:
+    text = _path(name, root).read_text(encoding="utf-8")
+    return parse_records(model, name, text, id_pattern)
+
+
 def load_answers(root: Path | None = None) -> list[Answer]:
-    return _load(Answer, "answers.json", root)
+    return _load(Answer, ANSWERS_FILE, root)
 
 
 def load_ng_topics(root: Path | None = None) -> list[NgTopic]:
-    return _load(NgTopic, "ng_topics.json", root)
+    return _load(NgTopic, NG_TOPICS_FILE, root)
 
 
 def load_rules(root: Path | None = None) -> list[Rule]:
-    return _load(Rule, "rules.json", root)
+    return _load(Rule, RULES_FILE, root)
 
 
 def load_aizuchi(root: Path | None = None) -> list[FixedText]:
@@ -128,3 +141,56 @@ def load_ng_common(root: Path | None = None) -> list[FixedText]:
 
 def load_apology(root: Path | None = None) -> list[FixedText]:
     return _load(FixedText, "apology.json", root, r"S-\d{4}")
+
+
+# --- 書き込み ---
+
+ANSWERS_FILE = "answers.json"
+NG_TOPICS_FILE = "ng_topics.json"
+RULES_FILE = "rules.json"
+
+
+def dumps_records(records: Sequence[_Entry]) -> str:
+    """`data/*.json` の書き方にする(2スペースの字下げ、ensure_ascii=False、末尾に改行)。
+
+    キーは camelCase で、順番はモデルの項目の順。日時は ISO 8601(タイムゾーンつき)。
+    """
+    items = [record.model_dump(mode="json", by_alias=True) for record in records]
+    return json.dumps(items, ensure_ascii=False, indent=2) + "\n"
+
+
+def append_record[T: _Entry](records: list[T], record: T, name: str) -> list[T]:
+    """読んだ並びの末尾に1件足した新しい並びを返す。ID が重複していたら ValueError。"""
+    if any(existing.id == record.id for existing in records):
+        raise ValueError(f"{name}: id={record.id!r} はもうある")
+    return [*records, record]
+
+
+def _append[T: _Entry](model: type[T], name: str, record: T, root: Path | None) -> None:
+    records = append_record(_load(model, name, root), record, name)
+    _path(name, root).write_text(dumps_records(records), encoding="utf-8")
+
+
+def append_answer(answer: Answer, root: Path | None = None) -> None:
+    _append(Answer, ANSWERS_FILE, answer, root)
+
+
+def append_ng_topic(topic: NgTopic, root: Path | None = None) -> None:
+    _append(NgTopic, NG_TOPICS_FILE, topic, root)
+
+
+def append_rule(rule: Rule, root: Path | None = None) -> None:
+    _append(Rule, RULES_FILE, rule, root)
+
+
+def next_id(prefix: str, ids: Iterable[str]) -> str:
+    """接頭辞ごとの次の連番(4桁のゼロ埋め)。`Q-` と `Q-X-` は別の連番として数える。
+
+    例:`next_id("Q-", ["Q-0001", "Q-X-0005"])` は `Q-0002`。
+    """
+    pattern = re.compile(re.escape(prefix) + r"(\d{4})")
+    numbers = [int(m.group(1)) for i in ids if (m := pattern.fullmatch(i))]
+    number = max(numbers, default=0) + 1
+    if number > 9999:
+        raise ValueError(f"{prefix} の連番が 9999 を超える")
+    return f"{prefix}{number:04d}"
