@@ -5,6 +5,7 @@ from typing import Annotated
 import typer
 
 from barubot import __version__
+from barubot.commands import importing
 
 app = typer.Typer(no_args_is_help=True)
 
@@ -28,3 +29,8 @@ def main(
     ] = False,
 ) -> None:
     """ばるぼっとの手元のコマンド。"""
+
+
+app.command("import-archive")(importing.import_archive)
+app.command("upload")(importing.upload)
+app.command("import-blog")(importing.import_blog)

@@ -1,6 +1,8 @@
 """非公開バケットの本物(Cloud Storage)。`BucketStore` を満たす。"""
 
 import builtins
+import mimetypes
+from pathlib import Path
 
 from google.api_core.exceptions import NotFound
 from google.cloud.storage import Client  # type: ignore[import-untyped]
@@ -21,6 +23,10 @@ class GcsBucket:
         self._bucket.blob(path).upload_from_string(
             text.encode("utf-8"), content_type="text/plain; charset=utf-8"
         )
+
+    def upload_file(self, path: str, local_path: Path) -> None:
+        content_type = mimetypes.guess_type(local_path.name)[0] or "application/octet-stream"
+        self._bucket.blob(path).upload_from_filename(str(local_path), content_type=content_type)
 
     def list(self, prefix: str) -> builtins.list[str]:
         blobs = self._client.list_blobs(self._bucket, prefix=prefix)

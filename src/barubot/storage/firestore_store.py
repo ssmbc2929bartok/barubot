@@ -3,7 +3,7 @@
 ばるぼっとの判断(二重防止の分岐、材料選びなど)は持たない。読み書きだけを受け持つ。
 """
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -41,6 +41,7 @@ AUTO_ADDED = "autoAdded"
 SETTINGS = "settings"
 RUNTIME_DOCUMENT = "runtime"
 X_AUTH = "xAuth"
+BATCH_SIZE = 500  # Firestore の1回のまとめ書きの上限
 X_AUTH_DOCUMENT = "bot"
 
 _AUTO_ADDED_ADAPTER: TypeAdapter[AutoAdded] = TypeAdapter(AutoAdded)
@@ -99,6 +100,14 @@ class FirestoreStore:
     def delete_past_post(self, post_id: str) -> None:
         self._doc(PAST_POSTS, post_id).delete()
 
+    def set_past_posts(self, posts: Sequence[tuple[str, PastPost]]) -> None:
+        """まとめて書く(同じIDは上書き)。1回のまとめ書きは BATCH_SIZE 件まで。"""
+        for start in range(0, len(posts), BATCH_SIZE):
+            batch = self._client.batch()
+            for post_id, post in posts[start : start + BATCH_SIZE]:
+                batch.set(self._doc(PAST_POSTS, post_id), _with_vector(post.to_firestore()))
+            batch.commit()
+
     # --- blogChunks ---
 
     def add_blog_chunk(self, chunk: BlogChunk) -> str:
@@ -112,6 +121,21 @@ class FirestoreStore:
 
     def delete_blog_chunk(self, chunk_id: str) -> None:
         self._doc(BLOG_CHUNKS, chunk_id).delete()
+
+    def replace_blog_chunks(self, chunks: Sequence[BlogChunk]) -> None:
+        """`blogChunks` をすべて消してから、渡した断片を書く(IDは自動)。"""
+        collection = self._client.collection(BLOG_CHUNKS)
+        refs = [snapshot.reference for snapshot in collection.select([]).stream()]
+        for start in range(0, len(refs), BATCH_SIZE):
+            batch = self._client.batch()
+            for ref in refs[start : start + BATCH_SIZE]:
+                batch.delete(ref)
+            batch.commit()
+        for start in range(0, len(chunks), BATCH_SIZE):
+            batch = self._client.batch()
+            for chunk in chunks[start : start + BATCH_SIZE]:
+                batch.set(collection.document(), _with_vector(chunk.to_firestore()))
+            batch.commit()
 
     # --- answers(回答集の埋め込み) ---
 

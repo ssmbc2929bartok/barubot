@@ -1,3 +1,4 @@
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
@@ -55,3 +56,14 @@ def test_list_is_sorted(client: MagicMock) -> None:
 def test_exists(client: MagicMock) -> None:
     _blob(client).exists.return_value = False
     assert GcsBucket(client, "b").exists("x") is False
+
+
+def test_upload_file_sends_bytes_from_path(client: MagicMock, tmp_path: Path) -> None:
+    archive = tmp_path / "x.zip"
+    archive.write_bytes(b"PK")
+    GcsBucket(client, "b").upload_file("archive/x.zip", archive)
+
+    client.bucket.return_value.blob.assert_called_with("archive/x.zip")
+    _blob(client).upload_from_filename.assert_called_once_with(
+        str(archive), content_type="application/zip"
+    )
