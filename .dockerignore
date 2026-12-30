@@ -1,0 +1,15 @@
+# barubot deploy(Cloud Build)に送らないもの。秘密情報と非公開の材料は絶対に送らない
+private/
+.env
+.env.*
+.git/
+.venv/
+.claude/
+**/__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+twitter-*.zip
+x-archive*.zip
+tests/
+docs/

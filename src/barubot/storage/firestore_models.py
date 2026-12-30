@@ -80,6 +80,13 @@ class BlockedUser(_Document):
     created_at: AwareDatetime
 
 
+class StoppedConversation(_Document):
+    """`stoppedConversations`(T08 で足した)。文書のIDは会話のID。消さずに残す。"""
+
+    trigger_post_id: NonEmptyStr
+    created_at: AwareDatetime
+
+
 XUsageKind = Literal["posts", "replies", "notifications", "reads"]
 
 
@@ -131,6 +138,7 @@ class RuntimeSettings(_Document):
     summary_approved_at: AwareDatetime | None = None
     last_fetched_post_id: str | None = None
     x_auth_expired: bool | None = None  # Xの認証切れの印(設計書 v1.1)
+    x_credit_depleted: bool | None = None  # Xのクレジット切れの印(T08 で決めた名前)
 
 
 class XAuthTokens(_Document):

@@ -91,3 +91,28 @@ def test_fake_cost_reporter() -> None:
     fake = FakeCostReporter(values=[1.5, None])
     assert fake.month_to_date_usd(NOW) == 1.5
     assert fake.month_to_date_usd(NOW) is None
+
+
+def test_filters_to_api_key_when_given() -> None:
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, json={"data": [_row("50.000000")], "has_more": False})
+
+    http = httpx.Client(transport=httpx.MockTransport(handler))
+    reporter = AdminCostReporter("admin-key", api_key_id="apikey_01abc", http=http)
+    assert reporter.month_to_date_usd(NOW) == pytest.approx(0.5)
+    assert requests[0].url.params.get_list("api_key_ids[]") == ["apikey_01abc"]
+    assert "api_key_ids%5B%5D=apikey_01abc" in str(requests[0].url)
+
+
+def test_no_key_filter_by_default() -> None:
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, json={"data": [], "has_more": False})
+
+    _reporter(handler).month_to_date_usd(NOW)
+    assert "api_key_ids[]" not in requests[0].url.params

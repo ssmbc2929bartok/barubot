@@ -38,9 +38,13 @@ def _rfc3339(moment: datetime) -> str:
 
 
 class AdminCostReporter:
-    def __init__(self, admin_api_key: str, http: httpx.Client | None = None) -> None:
+    def __init__(
+        self, admin_api_key: str, api_key_id: str | None = None, http: httpx.Client | None = None
+    ) -> None:
+        """`api_key_id`(`apikey_` で始まる ID)を渡すと、その API キーの分だけに絞る。"""
         self._http = http or httpx.Client(timeout=30)
         self._headers = {**HEADERS, "x-api-key": admin_api_key}
+        self._api_key_id = api_key_id
 
     def month_to_date_usd(self, now: datetime) -> float | None:
         start = jst_month_start(now)
@@ -48,6 +52,9 @@ class AdminCostReporter:
         if now - start < timedelta(hours=1):
             return 0.0
         params: dict[str, str] = {"starting_at": _rfc3339(start), "ending_at": _rfc3339(now)}
+        if self._api_key_id is not None:
+            # ばるぼっとの API キーの分だけ(同じ組織のほかのアプリの分を数えない)
+            params["api_key_ids[]"] = self._api_key_id
         total_cents = Decimal(0)
         try:
             while True:

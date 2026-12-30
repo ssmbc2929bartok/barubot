@@ -15,6 +15,7 @@ from barubot.pipelines.progress import Progress, no_progress
 from barubot.retrieval.embedder import Embedder
 from barubot.storage.blog_source import BlogArticle, BlogSource
 from barubot.storage.firestore_models import BlogChunk
+from barubot.storage.firestore_store import BlogChunkText
 
 HEADINGS = ("h2", "h3")
 # 後ろで改行する要素(段落などの区切りを残すため)
@@ -28,6 +29,12 @@ MARKER_PATTERN = re.compile(r"\x00HEADING(\d+)\x00")
 
 class BlogChunkWriter(Protocol):
     def replace_blog_chunks(self, chunks: Sequence[BlogChunk]) -> None: ...
+
+
+class BlogChunkAppender(Protocol):
+    def list_blog_chunk_texts(self) -> list[BlogChunkText]: ...
+
+    def add_blog_chunk(self, chunk: BlogChunk) -> str: ...
 
 
 @dataclass(frozen=True)
@@ -101,4 +108,28 @@ def rebuild_blog_chunks(
             for draft, vector in zip(drafts, vectors, strict=True)
         ]
     )
+    return len(articles), len(drafts)
+
+
+def add_new_blog_articles(
+    source: BlogSource, embedder: Embedder, store: BlogChunkAppender
+) -> tuple[int, int]:
+    """`blogChunks` にない記事(articleUrl で見分ける)だけを足す。`(記事の数, 断片の数)` を返す。
+
+    1日1回の取得用。更新・削除された記事は反映しない(直すときは `barubot import-blog`)。
+    """
+    known = {chunk.article_url for chunk in store.list_blog_chunk_texts()}
+    articles = [a for a in source.list_articles() if a.url not in known]
+    drafts = [draft for article in articles for draft in split_article(article)]
+    vectors = embed_in_batches(embedder, [draft.text for draft in drafts])
+    for draft, vector in zip(drafts, vectors, strict=True):
+        store.add_blog_chunk(
+            BlogChunk(
+                text=draft.text,
+                embedding=vector,
+                article_url=draft.article_url,
+                heading=draft.heading,
+                order=draft.order,
+            )
+        )
     return len(articles), len(drafts)

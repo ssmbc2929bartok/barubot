@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     x_main_username: str | None = None  # @なし
     anthropic_api_key: str | None = None
     anthropic_admin_api_key: str | None = None
+    anthropic_api_key_id: str | None = None  # ばるぼっとの API キーの ID(apikey_…)。使用額を絞る
     voyage_api_key: str | None = None
     github_token: str | None = None
     github_repository: str | None = None

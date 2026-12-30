@@ -3,9 +3,10 @@
 ばるぼっとの判断(二重防止の分岐、材料選びなど)は持たない。読み書きだけを受け持つ。
 """
 
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
 from google.cloud import firestore
@@ -22,6 +23,7 @@ from barubot.storage.firestore_models import (
     ReplyLog,
     ReplyResult,
     RuntimeSettings,
+    StoppedConversation,
     XAuthTokens,
     XUsage,
     XUsageKind,
@@ -38,6 +40,7 @@ PENDING_MENTIONS = "pendingMentions"
 BLOCKED_USERS = "blockedUsers"
 X_USAGE = "xUsage"
 AUTO_ADDED = "autoAdded"
+STOPPED_CONVERSATIONS = "stoppedConversations"  # T08 で足した
 SETTINGS = "settings"
 RUNTIME_DOCUMENT = "runtime"
 X_AUTH = "xAuth"
@@ -65,6 +68,21 @@ def _without_vector(data: Mapping[str, Any]) -> dict[str, Any]:
     if isinstance(result.get("embedding"), Vector):
         result["embedding"] = list(result["embedding"])
     return result
+
+
+@dataclass(frozen=True)
+class PastPostText:
+    id: str
+    text: str
+    posted_at: datetime
+
+
+@dataclass(frozen=True)
+class BlogChunkText:
+    id: str
+    text: str
+    heading: str
+    article_url: str
 
 
 class FirestoreStore:
@@ -99,6 +117,33 @@ class FirestoreStore:
 
     def delete_past_post(self, post_id: str) -> None:
         self._doc(PAST_POSTS, post_id).delete()
+
+    def list_recent_past_posts(
+        self, limit: int, source: Literal["archive", "latest"] | None = None
+    ) -> list[PastPostText]:
+        """`postedAt` の新しい順に `limit` 件(埋め込みは読まない)。
+
+        `source` を渡すと、その由来だけ(本番では source と postedAt の複合索引が要る)。
+        """
+        query: Any = self._client.collection(PAST_POSTS)
+        if source is not None:
+            query = query.where(filter=firestore.FieldFilter("source", "==", source))
+        query = query.order_by("postedAt", direction=firestore.Query.DESCENDING).limit(limit)
+        query = query.select(["text", "postedAt"])
+        return [
+            PastPostText(snapshot.id, str(data["text"]), data["postedAt"])
+            for snapshot in query.stream()
+            if (data := snapshot.to_dict() or {})
+        ]
+
+    def list_blog_chunk_texts(self) -> list[BlogChunkText]:
+        """`blogChunks` をすべて(埋め込みは読まない)。"""
+        query = self._client.collection(BLOG_CHUNKS).select(["text", "heading", "articleUrl"])
+        return [
+            BlogChunkText(snapshot.id, str(d["text"]), str(d["heading"]), str(d["articleUrl"]))
+            for snapshot in query.stream()
+            if (d := snapshot.to_dict() or {})
+        ]
 
     def set_past_posts(self, posts: Sequence[tuple[str, PastPost]]) -> None:
         """まとめて書く(同じIDは上書き)。1回のまとめ書きは BATCH_SIZE 件まで。"""
@@ -251,6 +296,36 @@ class FirestoreStore:
 
     def mark_auto_added_committed(self, item_id: str) -> None:
         self._doc(AUTO_ADDED, item_id).update({"committed": True})
+
+    def add_auto_added(self, prefix: str, build: Callable[[str], AutoAdded]) -> str:
+        """`prefix`(`NG-X-` か `R-X-`)の次の番号で1件書き、その ID を返す。
+
+        次の番号は `autoAdded` の中の同じ接頭辞の最大の番号+1。トランザクションで決めるので、
+        同時に2件来ても重ならない。
+        """
+        collection = self._client.collection(AUTO_ADDED)
+
+        @firestore.transactional
+        def add(transaction: firestore.Transaction) -> str:
+            numbers = [
+                int(doc.id[len(prefix) :])
+                for doc in collection.stream(transaction=transaction)
+                if doc.id.startswith(prefix) and doc.id[len(prefix) :].isdigit()
+            ]
+            item_id = f"{prefix}{max(numbers, default=0) + 1:04d}"
+            transaction.create(collection.document(item_id), build(item_id).to_firestore())
+            return item_id
+
+        return str(add(self._client.transaction()))
+
+    # --- stoppedConversations ---
+
+    def set_stopped_conversation(self, conversation_id: str, item: StoppedConversation) -> None:
+        self._doc(STOPPED_CONVERSATIONS, conversation_id).set(item.to_firestore())
+
+    def get_stopped_conversation(self, conversation_id: str) -> StoppedConversation | None:
+        data = self._get(STOPPED_CONVERSATIONS, conversation_id)
+        return None if data is None else StoppedConversation.model_validate(data)
 
     # --- settings/runtime ---
 

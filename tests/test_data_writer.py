@@ -161,3 +161,26 @@ def test_next_id(prefix: str, ids: list[str], expected: str) -> None:
 def test_next_id_overflow() -> None:
     with pytest.raises(ValueError):
         next_id("Q-", ["Q-9999"])
+
+
+def test_categories_round_trip_and_duplicates(root: Path) -> None:
+    from datetime import UTC, datetime
+
+    from barubot.storage.data_files import Category, append_categories, load_categories
+
+    when = datetime(2026, 12, 30, tzinfo=UTC)
+    (root / "data" / "categories.json").write_text("[]\n", encoding="utf-8")
+    append_categories([Category(name="食べもの", added_at=when)], root)
+    append_categories([Category(name="天気", added_at=when)], root)
+    assert [c.name for c in load_categories(root)] == ["食べもの", "天気"]
+    text = (root / "data" / "categories.json").read_text(encoding="utf-8")
+    assert '"addedAt": "2026-12-30T00:00:00Z"' in text
+    with pytest.raises(ValueError, match="もうある"):
+        append_categories([Category(name="天気", added_at=when)], root)
+    (root / "data" / "categories.json").write_text(
+        '[{"name": "a", "addedAt": "2026-12-30T00:00:00Z"},'
+        ' {"name": "a", "addedAt": "2026-12-30T00:00:00Z"}]',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="重複"):
+        load_categories(root)

@@ -31,6 +31,12 @@ class ReplyOutput(AiOutput):
     matched_ng_topic_id: str | None
 
 
+class TextOutput(AiOutput):
+    """本文だけの出力(雑談投稿、呼ぶ回、謝罪、訳)。"""
+
+    text: str
+
+
 class CheckOutput(AiOutput):
     """検査する AI の出力。`kind` は引っかかった種類をすべて並べる。"""
 
@@ -46,10 +52,32 @@ class InitItem(AiOutput):
     aim: str
 
 
+class CategoriesOutput(AiOutput):
+    """init の最初に作る分類の一覧。"""
+
+    categories: Annotated[list[Annotated[str, Field(min_length=1)]], Field(min_length=1)]
+
+
 class InitOutput(AiOutput):
     """init の出題(10件ずつ)。"""
 
     items: list[InitItem]
+
+
+class AutoAddOutput(AiOutput):
+    """本気の制止から自動追加する1件(T08)。"""
+
+    target: Literal["ngTopic", "rule"]
+    title: Annotated[str, Field(min_length=1)]
+    description: str
+
+
+class NameCheckOutput(AiOutput):
+    """名前が入っていないかの確かめ(T08)。"""
+
+    has_name: bool
+    title: Annotated[str, Field(min_length=1)]
+    description: str
 
 
 def parse_json_output[T: AiOutput](text: str, model: type[T]) -> T:

@@ -143,6 +143,67 @@ def load_apology(root: Path | None = None) -> list[FixedText]:
     return _load(FixedText, "apology.json", root, r"S-\d{4}")
 
 
+# --- 分類の一覧(data/categories.json。T04) ---
+
+CATEGORIES_FILE = "categories.json"
+
+
+class Category(_Record):
+    name: NonEmptyStr
+    added_at: AwareDatetime
+
+
+def parse_categories(name: str, text: str) -> list[Category]:
+    """分類の一覧を読んで検証する。名前の重複はエラー。"""
+    items = json.loads(text)
+    if not isinstance(items, list):
+        raise ValueError(f"{name}: 一番外側が配列ではない")
+    categories: list[Category] = []
+    seen: set[str] = set()
+    for item in items:
+        try:
+            category = Category.model_validate(item)
+        except ValidationError as error:
+            raise ValueError(f"{name}: {item!r} の形が違う: {error}") from error
+        if category.name in seen:
+            raise ValueError(f"{name}: name={category.name!r} が重複している")
+        seen.add(category.name)
+        categories.append(category)
+    return categories
+
+
+def load_categories(root: Path | None = None) -> list[Category]:
+    text = _path(CATEGORIES_FILE, root).read_text(encoding="utf-8")
+    return parse_categories(CATEGORIES_FILE, text)
+
+
+def append_categories(new: Sequence[Category], root: Path | None = None) -> None:
+    """末尾に足す。すでにある名前、または足すものの中での重複は ValueError。"""
+    categories = [*load_categories(root), *new]
+    names = [category.name for category in categories]
+    duplicated = sorted({name for name in names if names.count(name) > 1})
+    if duplicated:
+        raise ValueError(f"{CATEGORIES_FILE}: {', '.join(duplicated)} はもうある")
+    items = [category.model_dump(mode="json", by_alias=True) for category in categories]
+    text = json.dumps(items, ensure_ascii=False, indent=2) + "\n"
+    _path(CATEGORIES_FILE, root).write_text(text, encoding="utf-8")
+
+
+# --- 回答集の件数(本番に出す前の条件。FR-05) ---
+
+REQUIRED_ANSWERS = 300  # init で集める件数(NG を含む)
+
+
+def count_init_answers(answers: Sequence[Answer]) -> int:
+    """init で答えた件数(NG を含む)。"""
+    return sum(1 for answer in answers if answer.source == "init")
+
+
+def answers_ready(root: Path | None = None) -> bool:
+    """init の300件がそろっているか(T08・T09・T10 の確かめに使う)。"""
+    return count_init_answers(load_answers(root)) >= REQUIRED_ANSWERS
+
+
 # --- 書き込み ---
 
 ANSWERS_FILE = "answers.json"
