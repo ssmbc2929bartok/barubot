@@ -108,6 +108,16 @@ class FirestoreStore:
                 batch.set(self._doc(PAST_POSTS, post_id), _with_vector(post.to_firestore()))
             batch.commit()
 
+    def iter_past_post_texts_newest_first(self) -> Iterator[str]:
+        """本文だけを `postedAt` の新しい順に少しずつ読む(埋め込みは読まない。要約の材料用)。"""
+        query = (
+            self._client.collection(PAST_POSTS)
+            .select(["text", "postedAt"])
+            .order_by("postedAt", direction=firestore.Query.DESCENDING)
+        )
+        for snapshot in query.stream():
+            yield str((snapshot.to_dict() or {})["text"])
+
     # --- blogChunks ---
 
     def add_blog_chunk(self, chunk: BlogChunk) -> str:

@@ -22,6 +22,7 @@ NAMES = [
     "BARUBOT_TASKS_QUEUE",
     "BARUBOT_REPLIER_URL",
     "BARUBOT_INVOKER_SA",
+    "BARUBOT_AUDIENCE",
 ]
 
 
@@ -53,6 +54,11 @@ def test_environment_wins_over_env_file(tmp_path: Path, monkeypatch: pytest.Monk
     (tmp_path / "private" / ".env").write_text("VOYAGE_API_KEY=from-file\n", encoding="utf-8")
     monkeypatch.setenv("VOYAGE_API_KEY", "from-env")
     assert load_settings(tmp_path).voyage_api_key == "from-env"
+
+
+def test_reads_audience(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("BARUBOT_AUDIENCE", "https://summarizer.example")
+    assert load_settings(tmp_path).barubot_audience == "https://summarizer.example"
 
 
 def test_env_example_lists_every_name() -> None:

@@ -34,3 +34,9 @@ def main(
 app.command("import-archive")(importing.import_archive)
 app.command("upload")(importing.upload)
 app.command("import-blog")(importing.import_blog)
+
+# 要約(T07)。ほかの作業とぶつからないよう、import もここに置く
+from barubot.commands import summary  # noqa: E402
+
+app.add_typer(summary.app, name="summary")
+app.command("summary-rate")(summary.summary_rate)

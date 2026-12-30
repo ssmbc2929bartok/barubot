@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     barubot_tasks_queue: str = "barubot-reply"
     barubot_replier_url: str | None = None
     barubot_invoker_sa: str | None = None
+    barubot_audience: str | None = None  # Cloud Run のサービス自身の URL(OIDC の audience)
 
 
 def load_settings(root: Path | None = None) -> Settings:
