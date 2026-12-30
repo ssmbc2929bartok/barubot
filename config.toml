@@ -1,0 +1,77 @@
+[post]
+# 雑談投稿の時刻(日本時間。1日2回くらい。FR-01。deploy で Cloud Scheduler に反映する)
+schedule_jst = ["12:30", "21:30"]
+
+[summary]
+# 傾向の要約を添える確率の初期値(CR-01、CR-02。本番では手元のコマンドで変える)
+initial_rate = 0.3
+# 傾向の要約の書き直し間隔(月1回。CR-01)
+rewrite_interval_months = 1
+
+[call]
+# 本アカウントを呼ぶ間隔の下限(雑談投稿の回数。CR-04)
+interval_min = 25
+# 本アカウントを呼ぶ間隔の上限(雑談投稿の回数。CR-04)
+interval_max = 35
+# 呼ぶときにメンションするか(P-01 の回答で切り替える。初期値はなし)
+mention = false
+# 本アカウントの呼び名
+name = "ばる〜"
+
+[material]
+# 読ませる材料の合計の上限(トークン。10万トークンを超えない)
+max_tokens = 50000
+# 残りの枠の配分:回答集 2/5
+weight_answers = 2
+# 残りの枠の配分:過去投稿 2/5
+weight_past_posts = 2
+# 残りの枠の配分:ブログ記事 1/5
+weight_blog = 1
+# 返信時の検索で取る候補の倍率(読ませる件数の2倍)
+candidate_multiplier = 2
+# 過去投稿の重みの半減期(ヶ月。ブログ記事には適用しない)
+past_post_half_life_months = 2.5
+
+[latest_posts]
+# 本アカウントの最新ポストの取得間隔(分。1時間ごと。FR-04)
+fetch_interval_minutes = 60
+# 最新ポストとして読ませる件数(新しい順に25件まで)
+max_count = 25
+
+[blog]
+# 「壊れた部屋」のURL(末尾の / なし。本人が書き換える)
+base_url = "[ブログのURL]"
+# ブログ記事の取得間隔(時間。1日1回。FR-03)
+fetch_interval_hours = 24
+
+[budget]
+# 予算の目安(月20ドル。FR-11、CR-05)
+monthly_usd = 20
+# ペース判定の月初の余裕(予算の20%)
+early_month_margin = 0.2
+
+[reply_log]
+# 返信の記録の保存期間(日)
+retention_days = 90
+
+[retry]
+# 失敗時のやり直し回数(回。最初の1回を除く)
+max_retries = 5
+# 失敗時のやり直しの間隔(秒。一定。定時ジョブも同じ)
+interval_seconds = 60
+
+[regenerate]
+# 悪い例に該当したときの作り直し回数(回。最初の1回を除く。CR-06)
+max_retries = 5
+
+[init]
+# init のまとまりの件数(件。FR-05)
+batch_size = 10
+
+[learn]
+# 自己学習1回の件数(件。FR-10)
+batch_size = 100
+
+[bad_example_check]
+# 悪い例の判定1回に渡す量の上限(トークン。FR-16)
+max_tokens = 50000
