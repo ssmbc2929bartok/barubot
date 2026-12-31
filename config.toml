@@ -40,7 +40,7 @@ max_count = 25
 
 [blog]
 # 「壊れた部屋」のURL(末尾の / なし。本人が書き換える)
-base_url = "[ブログのURL]"
+base_url = "https://ssmbar.com"
 # ブログ記事の取得間隔(時間。1日1回。FR-03)
 fetch_interval_hours = 24
 
